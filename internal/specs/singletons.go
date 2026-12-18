@@ -2,6 +2,7 @@ package specs
 
 import (
 	"fmt"
+	"regexp"
 	"strings"
 	"unicode/utf8"
 
@@ -90,6 +91,33 @@ func quickRowEntry(entry string) string {
 	return ""
 }
 
+// The values of the four webhook and Slack settings the platform published ahead of the provider, in
+// the order its write body lists them.
+var (
+	slackThreadLinkScopes = []string{"any", "own"}
+	webhookVerifications  = []string{"automation", "always", "never"}
+	slackCommandReaders   = []string{"members", "workspace"}
+	applyExplainedAlerts  = []string{"quiet", "notify"}
+)
+
+var (
+	snsRegion = regexp.MustCompile(`^[a-z]{2}(-gov)?-[a-z]+-\d$`)
+	snsAcct   = regexp.MustCompile(`^\d{12}$`)
+	snsName   = regexp.MustCompile(`^[A-Za-z0-9_-]{1,256}(\.fifo)?$`)
+)
+
+// snsTopicEntry refuses an entry the platform refuses ("must list only SNS topic ARNs"): an ARN of
+// the aws or aws-us-gov partition for the sns service, with a region, a twelve digit account and a
+// topic name of 1 to 256 letters, digits, hyphens and underscores, with .fifo allowed at the end.
+func snsTopicEntry(entry string) string {
+	parts := strings.Split(entry, ":")
+	if len(parts) == 6 && parts[0] == "arn" && (parts[1] == "aws" || parts[1] == "aws-us-gov") && parts[2] == "sns" &&
+		snsRegion.MatchString(parts[3]) && snsAcct.MatchString(parts[4]) && snsName.MatchString(parts[5]) {
+		return ""
+	}
+	return fmt.Sprintf("%q is not an SNS topic ARN. Write it as the platform stores it, for example arn:aws:sns:us-east-1:111122223333:alerts (partition aws or aws-us-gov, a region, a twelve digit account and a topic name of 1 to 256 letters, digits, hyphens and underscores, with .fifo allowed at the end).", entry)
+}
+
 // OrganizationSettings mirrors x-sreagent-resources.organization_settings.
 var OrganizationSettings = withDestroyNote(singleton("organization_settings", "The organization's own settings.",
 	i("alert_storm_threshold", "Alerts within the window that make a storm."),
@@ -139,7 +167,12 @@ var OrganizationSettings = withDestroyNote(singleton("organization_settings", "T
 	engine.Attr{Name: "slack_reaction_sync", Kind: engine.String, OneOf: slackReactionSync, Description: "How reactions travel between a card and its Slack threads: both (the default), from_slack (a reaction in Slack shows on the card, and SRE Agent adds none in Slack) or off (nothing arrives from Slack, and SRE Agent adds none). Switching never removes reactions already in place. An organization admin's key (api:admin) may change it."},
 	b("slack_reaction_counts", "Whether SRE Agent's messages in a card's Slack thread carry the board's counts (\"On the board: :+1: 2\"). On by default. An organization admin's key (api:admin) may change it."),
 	b("board_summary_model_enabled", "Whether the weekly board summary (the Board reports page) is also written by a model, from the organization's own AI provider only, never the platform's: off by default, and turning it on needs an AI provider of the organization's own (a child organization uses its parent's) and a plan with the board. The summary is written at most once a week from the week's counts and the keys and titles of up to ten cards in each list, never a comment, label, description or name; the card titles go to that provider. An organization admin's key (api:admin) may change it. Needs platform v0.529.0."),
-), "The language, the Slack thread events, the quick reactions, the tile reactions, the looking window, the reaction meanings, the column emoji and the Slack reaction settings stay as they are; to put them back to their defaults, state en, [], [], true, 24, [], {}, both and true, apply, then remove the block.")
+	engine.Attr{Name: "slack_thread_link_scope", Kind: engine.String, OneOf: slackThreadLinkScopes, Description: "Which Slack threads a holder of the organization's ticket webhook token may link a card to (the tickets webhook's slack block): own (the default) allows only the organization's own channels, the channels its Slack configuration posts alerts to and the channels SRE Agent already posted into for it, and any allows any channel the bot is in. A link outside what is allowed is refused with a sentence. An organization admin's key (api:admin) may change it. Needs platform v0.555.0."},
+	engine.Attr{Name: "webhook_verification", Kind: engine.String, OneOf: webhookVerifications, Description: "What happens to an alert webhook delivery nobody proved (no webhook secret, and for CloudWatch and CloudTrail no SNS signature from one of this organization's topics), for Grafana, Alertmanager, Datadog, New Relic, PagerDuty, CloudWatch, CloudTrail and the security scanners: automation (the default) accepts it, and its alert notifies, pages and can be investigated, but no runbook, self-healing action or other automatic step runs on it without a person; always refuses it; never accepts it and trusts it, so anyone holding the webhook URL could start an auto-execute runbook. A source with a stored secret is always verified. A delivery only ever acts in this organization. An organization admin's key (api:admin) may change it. Needs platform v0.556.0."},
+	engine.Attr{Name: "webhook_sns_topic_arns", Kind: engine.StringList, Unordered: true, MaxItems: 50, ItemMaxLength: 400, ItemCheck: snsTopicEntry, Description: "The SNS topics a signed CloudWatch or CloudTrail delivery is accepted from, as the whole list of topic ARNs (at most 50, each at most 400 characters). The platform stores the list sorted and without repeats, so the order does not matter. [] (the default) accepts a topic in the account of one of this organization's own AWS data sources or connectors. An organization admin's key (api:admin) may change it. Needs platform v0.556.0."},
+	engine.Attr{Name: "slack_command_readers", Kind: engine.String, OneOf: slackCommandReaders, Description: "Who may read the organization's alerts and status with the Slack commands /sre-alerts and /sre-status: members (the default) is a person whose Slack account is linked to an account with a role in the organization, and workspace is anybody in the connected Slack workspace (in a channel shared with another company the answer is private to the caller). An organization admin's key (api:admin) may change it. Needs platform v0.556.0."},
+	engine.Attr{Name: "apply_explained_alerts", Kind: engine.String, OneOf: applyExplainedAlerts, Description: "What a security alert does that an approved infrastructure apply explains (an Atlantis or GitHub Actions apply of the same family at the time, by the same role, with the pull request approved by a person): quiet (the default) keeps and lists the finding but posts, mails and pages nothing for it, while critical alerts and the rules that always notify, such as turning logging off, key deletion or a new access key, still interrupt; notify makes it interrupt like any other, with a line about the apply. An organization admin's key (api:admin) may change it. Needs platform v0.558.0."},
+), "The language, the Slack thread events, the quick reactions, the tile reactions, the looking window, the reaction meanings, the column emoji, the Slack reaction settings, the Slack thread link scope, the webhook verification and its SNS topics, the Slack command readers and the explained alerts setting stay as they are; to put them back to their defaults, state en, [], [], true, 24, [], {}, both, true, own, automation, [], members and quiet, apply, then remove the block.")
 
 // NotificationSettings mirrors x-sreagent-resources.notification_settings.
 var NotificationSettings = singleton("notification_settings", "Email notification settings.",

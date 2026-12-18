@@ -46,4 +46,30 @@ resource "sreagent_organization_settings" "this" {
   # Whether SRE Agent's messages in a card's Slack thread carry the board's
   # counts. On by default.
   slack_reaction_counts = false
+  # Which Slack threads a holder of the ticket webhook token may link a card to:
+  # own (the default: the organization's own channels) or any (any channel the
+  # bot is in).
+  slack_thread_link_scope = "own"
+
+  # What happens to an alert webhook delivery nobody proved (no webhook secret,
+  # no signature from one of the organization's SNS topics): automation (the
+  # default: accepted, notifies and pages, but starts no runbook or other
+  # automatic step without a person), always (refused) or never (accepted and
+  # trusted, so anyone holding the webhook URL could start an auto-execute
+  # runbook).
+  webhook_verification = "automation"
+
+  # The SNS topics a signed CloudWatch or CloudTrail delivery is accepted from,
+  # as the whole list (at most 50). [] accepts a topic in the account of one of
+  # the organization's own AWS sources.
+  webhook_sns_topic_arns = ["arn:aws:sns:us-east-1:111122223333:alerts"]
+
+  # Who may read the organization's alerts and status with /sre-alerts and
+  # /sre-status: members (the default) or workspace (anybody in the connected
+  # Slack workspace).
+  slack_command_readers = "members"
+
+  # What a security alert does that an approved infrastructure apply explains:
+  # quiet (the default: kept and listed, nothing posted or paged) or notify.
+  apply_explained_alerts = "quiet"
 }

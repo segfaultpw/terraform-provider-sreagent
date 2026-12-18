@@ -10,3 +10,8 @@ output "fix_request_floor" {
 output "slack_reaction_sync" {
   value = data.sreagent_organization_settings.this.slack_reaction_sync
 }
+
+# What happens to an alert webhook delivery nobody proved (automation, always or never).
+output "webhook_verification" {
+  value = data.sreagent_organization_settings.this.webhook_verification
+}

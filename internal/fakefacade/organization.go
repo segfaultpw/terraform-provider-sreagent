@@ -3,6 +3,7 @@ package fakefacade
 import (
 	"fmt"
 	"net/http"
+	"regexp"
 	"slices"
 	"sort"
 	"strings"
@@ -13,7 +14,9 @@ func isOrganization(key string) bool { return key == "organization_settings" }
 
 // organizationSeed is what the platform answers for an organization nobody has
 // changed: English, every thread event posted, SRE Agent's twelve quick reactions, reactions on board tiles,
-// every reaction meaning on and looking shown for 24 hours.
+// every reaction meaning on, looking shown for 24 hours, ticket webhook links to the organization's own
+// channels, unproven webhook deliveries held back from automation, no listed SNS topics, the Slack commands
+// for members and the alerts an approved apply explains quiet.
 func organizationSeed(row map[string]any) {
 	row["language"] = "en"
 	row["slack_thread_events_off"] = []any{}
@@ -24,6 +27,11 @@ func organizationSeed(row map[string]any) {
 	row["board_column_emoji"] = map[string]any{}
 	row["slack_reaction_sync"] = "both"
 	row["slack_reaction_counts"] = true
+	row["slack_thread_link_scope"] = "own"
+	row["webhook_verification"] = "automation"
+	row["webhook_sns_topic_arns"] = []any{}
+	row["slack_command_readers"] = "members"
+	row["apply_explained_alerts"] = "quiet"
 }
 
 // FutureMeaning is a reaction meaning no provider release declares: a platform release newer than the
@@ -36,6 +44,14 @@ var reactionMeanings = []string{"looking", "take_it", "tell_author", "answer_fee
 
 // boardColumns are the columns that can carry an emoji.
 var boardColumns = []string{"backlog", "triage", "todo", "in_progress", "blocked", "done"}
+
+var (
+	slackThreadLinkScopes = []string{"any", "own"}
+	webhookModes          = []string{"automation", "always", "never"}
+	slackCommandReaders   = []string{"members", "workspace"}
+	applyExplainedModes   = []string{"quiet", "notify"}
+	snsTopicARN           = regexp.MustCompile(`^arn:aws(-us-gov)?:sns:[a-z]{2}(-gov)?-[a-z]+-\d:\d{12}:[A-Za-z0-9_-]{1,256}(\.fifo)?$`)
+)
 
 var slackReactionModes = []string{"both", "from_slack", "off"}
 var lookingWindows = []string{"4", "8", "24", "72"}
@@ -162,6 +178,33 @@ func organizationRefusal(body map[string]any) (int, string) {
 			seen[full] = true
 		}
 	}
+	for _, c := range []struct {
+		key     string
+		allowed []string
+	}{
+		{"slack_thread_link_scope", slackThreadLinkScopes},
+		{"webhook_verification", webhookModes},
+		{"slack_command_readers", slackCommandReaders},
+		{"apply_explained_alerts", applyExplainedModes},
+	} {
+		if v, ok := body[c.key]; ok {
+			if s, _ := v.(string); !slices.Contains(c.allowed, s) {
+				return http.StatusUnprocessableEntity, c.key + " must be one of: " + strings.Join(c.allowed, ", ")
+			}
+		}
+	}
+	if v, ok := body["webhook_sns_topic_arns"]; ok {
+		const topicSentence = "webhook_sns_topic_arns must be a list of at most 50 SNS topic ARNs, such as arn:aws:sns:us-east-1:111122223333:alerts"
+		list, isList := v.([]any)
+		if !isList || len(list) > 50 {
+			return http.StatusUnprocessableEntity, topicSentence
+		}
+		for _, e := range list {
+			if s, _ := e.(string); !snsTopicARN.MatchString(s) || len(s) > 400 {
+				return http.StatusUnprocessableEntity, topicSentence
+			}
+		}
+	}
 	return 0, ""
 }
 
@@ -182,6 +225,21 @@ func organizationStore(row, body map[string]any) {
 			out = append(out, n)
 		}
 		row["slack_thread_events_off"] = out
+	}
+	if v, ok := body["webhook_sns_topic_arns"]; ok {
+		list, _ := v.([]any)
+		names := []string{}
+		for _, e := range list {
+			if n := fmt.Sprint(e); !slices.Contains(names, n) {
+				names = append(names, n)
+			}
+		}
+		sort.Strings(names)
+		out := make([]any, 0, len(names))
+		for _, n := range names {
+			out = append(out, n)
+		}
+		row["webhook_sns_topic_arns"] = out
 	}
 	if v, ok := body["reaction_meanings_off"]; ok {
 		list, _ := v.([]any)

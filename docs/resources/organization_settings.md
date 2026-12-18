@@ -60,6 +60,32 @@ resource "sreagent_organization_settings" "this" {
   # Whether SRE Agent's messages in a card's Slack thread carry the board's
   # counts. On by default.
   slack_reaction_counts = false
+  # Which Slack threads a holder of the ticket webhook token may link a card to:
+  # own (the default: the organization's own channels) or any (any channel the
+  # bot is in).
+  slack_thread_link_scope = "own"
+
+  # What happens to an alert webhook delivery nobody proved (no webhook secret,
+  # no signature from one of the organization's SNS topics): automation (the
+  # default: accepted, notifies and pages, but starts no runbook or other
+  # automatic step without a person), always (refused) or never (accepted and
+  # trusted, so anyone holding the webhook URL could start an auto-execute
+  # runbook).
+  webhook_verification = "automation"
+
+  # The SNS topics a signed CloudWatch or CloudTrail delivery is accepted from,
+  # as the whole list (at most 50). [] accepts a topic in the account of one of
+  # the organization's own AWS sources.
+  webhook_sns_topic_arns = ["arn:aws:sns:us-east-1:111122223333:alerts"]
+
+  # Who may read the organization's alerts and status with /sre-alerts and
+  # /sre-status: members (the default) or workspace (anybody in the connected
+  # Slack workspace).
+  slack_command_readers = "members"
+
+  # What a security alert does that an approved infrastructure apply explains:
+  # quiet (the default: kept and listed, nothing posted or paged) or notify.
+  apply_explained_alerts = "quiet"
 }
 ```
 
@@ -73,6 +99,7 @@ resource "sreagent_organization_settings" "this" {
 - `alert_refire_cooldown_minutes` (Number) 0 to 1440.
 - `alert_storm_threshold` (Number) Alerts within the window that make a storm.
 - `alert_storm_window_seconds` (Number) The storm window.
+- `apply_explained_alerts` (String) What a security alert does that an approved infrastructure apply explains (an Atlantis or GitHub Actions apply of the same family at the time, by the same role, with the pull request approved by a person): quiet (the default) keeps and lists the finding but posts, mails and pages nothing for it, while critical alerts and the rules that always notify, such as turning logging off, key deletion or a new access key, still interrupt; notify makes it interrupt like any other, with a line about the apply. An organization admin's key (api:admin) may change it. Needs platform v0.558.0. One of: quiet, notify.
 - `auto_close_incidents` (Boolean) Close incidents automatically.
 - `auto_open_incidents` (Boolean) Open incidents automatically.
 - `automation_approval_ttl_minutes` (Number) How long an approval stays valid.
@@ -88,10 +115,14 @@ resource "sreagent_organization_settings" "this" {
 - `monthly_ai_budget_usd` (Number) The monthly AI budget.
 - `reaction_meanings_off` (List of String) The reaction meanings switched off, as the whole set: [] leaves every meaning on (the default). looking switches off eyes on a card making the person a watcher and showing their face on its tile; take_it switches off a raised hand on a card nobody is assigned to assigning it to the person; tell_author switches off telling people, in the attention list and the morning briefing, when others react to their cards and comments (each person can also switch it off for themselves on their account page); answer_feedback switches off recording a thumbs up or down on an assistant answer or an investigation as feedback on it, so new ones are no longer recorded. The order does not matter. A reaction already made keeps its chip. This attribute lists only the meanings this provider release knows. A meaning a later platform release adds and an admin switched off in the app is left out of it, stays off on every apply (it is sent along with the set you write, never as removed), and is not shown as a change; read data.sreagent_organization_settings to see every value the platform holds. A plan of a block already in state that names this attribute warns, naming the value, once; the first plan that adopts the singleton does not. When you upgrade to a provider release that declares the value, add it to this attribute if it should stay off: the plan then shows it as removed, and the next apply switches it back on unless the configuration names it. An organization admin's key (api:admin) may change it. One of: looking, take_it, tell_author, answer_feedback.
 - `reaction_quick_row` (List of String) The emoji shown first when someone adds a reaction, in order, as the whole list: up to 12, each one emoji (the platform refuses an entry over 16 code points or 64 bytes) written as the emoji itself, never repeated (the same emoji spelled with and without its presentation selector counts as a repeat). [] uses SRE Agent's twelve. The platform stores the fully qualified form of each emoji; an entry written without a selector (for example a heart or a thumbs up spelled as one code point) is accepted, kept as you wrote it in state and plans no change. A Slack name such as :tada: is accepted by the platform but stores the emoji it names, so it is refused here instead of planning a change on every run. An organization admin's key (api:admin) may change it.
+- `slack_command_readers` (String) Who may read the organization's alerts and status with the Slack commands /sre-alerts and /sre-status: members (the default) is a person whose Slack account is linked to an account with a role in the organization, and workspace is anybody in the connected Slack workspace (in a channel shared with another company the answer is private to the caller). An organization admin's key (api:admin) may change it. Needs platform v0.556.0. One of: members, workspace.
 - `slack_reaction_counts` (Boolean) Whether SRE Agent's messages in a card's Slack thread carry the board's counts ("On the board: :+1: 2"). On by default. An organization admin's key (api:admin) may change it.
 - `slack_reaction_sync` (String) How reactions travel between a card and its Slack threads: both (the default), from_slack (a reaction in Slack shows on the card, and SRE Agent adds none in Slack) or off (nothing arrives from Slack, and SRE Agent adds none). Switching never removes reactions already in place. An organization admin's key (api:admin) may change it. One of: both, from_slack, off.
 - `slack_thread_events_off` (List of String) The events NOT posted in a card's Slack threads, as the whole set: [] posts everything (the default), and a list posts everything else. The order does not matter. Failed, declined or cancelled fixes and changes, a failed local fix session, a change that could not be made on the pull request it was asked for and the assistant's answer to a question asked in Slack are always posted and have no name here. The card, the tracker and the notices to the card's people are not affected. One of: column_moves, card_done, card_wont_do, pull_request_opened, pull_request_merged, pull_request_closed, pull_request_reopened, change_pushed, assistant_replies, comments.
+- `slack_thread_link_scope` (String) Which Slack threads a holder of the organization's ticket webhook token may link a card to (the tickets webhook's slack block): own (the default) allows only the organization's own channels, the channels its Slack configuration posts alerts to and the channels SRE Agent already posted into for it, and any allows any channel the bot is in. A link outside what is allowed is refused with a sentence. An organization admin's key (api:admin) may change it. Needs platform v0.555.0. One of: any, own.
 - `timezone` (String) An IANA time zone.
+- `webhook_sns_topic_arns` (List of String) The SNS topics a signed CloudWatch or CloudTrail delivery is accepted from, as the whole list of topic ARNs (at most 50, each at most 400 characters). The platform stores the list sorted and without repeats, so the order does not matter. [] (the default) accepts a topic in the account of one of this organization's own AWS data sources or connectors. An organization admin's key (api:admin) may change it. Needs platform v0.556.0.
+- `webhook_verification` (String) What happens to an alert webhook delivery nobody proved (no webhook secret, and for CloudWatch and CloudTrail no SNS signature from one of this organization's topics), for Grafana, Alertmanager, Datadog, New Relic, PagerDuty, CloudWatch, CloudTrail and the security scanners: automation (the default) accepts it, and its alert notifies, pages and can be investigated, but no runbook, self-healing action or other automatic step runs on it without a person; always refuses it; never accepts it and trusts it, so anyone holding the webhook URL could start an auto-execute runbook. A source with a stored secret is always verified. A delivery only ever acts in this organization. An organization admin's key (api:admin) may change it. Needs platform v0.556.0. One of: automation, always, never.
 
 ### Read-Only
 
