@@ -60,6 +60,7 @@ Most of the provider works against any platform that serves the configuration AP
 | `board_summary_model_enabled` on `sreagent_organization_settings` | v0.529.0 |
 | `good_events_query`, `total_events_query`, `threshold_good` and `unit` on `sreagent_sli` | v0.529.3 |
 | `sreagent_github_account`, `sreagent_github_child_access`, their data sources, and `account` on `data.sreagent_effective_repo_settings` | v0.538.0 |
+| `data.sreagent_cloud_budget` | v0.543.0 |
 
 The security resources need nothing newer than the release that first served each (0.3.0 changes the provider and the
 platform's published API document, not what a platform serves). They also need the infrastructure suite in the

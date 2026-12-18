@@ -39,8 +39,15 @@ func typeOf(schema map[string]any) (string, bool) {
 	return "", false
 }
 
+// kindFor is the attribute kind a published schema calls for. A schema that allows both a number
+// and a string is an amount the platform writes from either and answers as an exact decimal text
+// (monthly_budget_usd: "1500.50"), so it is read as a String: a Float would round it and could not
+// read the text at all.
 func kindFor(schema map[string]any) engine.Kind {
 	t, _ := typeOf(schema)
+	if kinds, ok := schema["type"].([]any); ok && slices.Contains(kinds, any("number")) && slices.Contains(kinds, any("string")) {
+		t = "string"
+	}
 	switch t {
 	case "string":
 		return engine.String
@@ -1605,5 +1612,59 @@ func TestTheContractAgreesWithTheSpecsOnceThePendingListsAreEmptied(t *testing.T
 		for _, problem := range specProblems(d, s) {
 			t.Errorf("%s: %s", s.Key, problem)
 		}
+	}
+}
+
+// A schema that allows a number and a string is an amount the platform answers as exact decimal
+// text, so it reads as a String; a plain number stays a Float. The cloud budget is such an amount.
+func TestAnAmountPublishedAsANumberOrAStringReadsAsAString(t *testing.T) {
+	for _, c := range []struct {
+		name   string
+		schema map[string]any
+		want   engine.Kind
+	}{
+		{"number or string or null", map[string]any{"type": []any{"number", "string", "null"}}, engine.String},
+		{"string or number", map[string]any{"type": []any{"string", "number"}}, engine.String},
+		{"number or null", map[string]any{"type": []any{"number", "null"}}, engine.Float},
+		{"number", map[string]any{"type": "number"}, engine.Float},
+		{"integer or null", map[string]any{"type": []any{"integer", "null"}}, engine.Int},
+	} {
+		if got := kindFor(c.schema); got != c.want {
+			t.Errorf("%s: kind %d, want %d", c.name, got, c.want)
+		}
+	}
+}
+
+// The cloud budget is served by the platform and typed by no provider release: it is a read only
+// data source, and its amount is a String because the document publishes a number or a string.
+func TestTheCloudBudgetIsAReadOnlyDataSourceHeldToTheContract(t *testing.T) {
+	d := doc(t)
+	res, ok := d.Resources["cloud_budget"]
+	if !ok {
+		t.Fatal("the contract has no cloud_budget")
+	}
+	if res.TerraformType != "" || !res.Singleton {
+		t.Fatalf("cloud_budget is terraform_type %q singleton %v: it was a read only singleton when the data source was written", res.TerraformType, res.Singleton)
+	}
+	spec := specOf(t, "cloud_budget")
+	if spec.Lifecycle {
+		t.Error("cloud_budget declares a resource, but the contract publishes no Terraform type for it")
+	}
+	byName := map[string]engine.Attr{}
+	for _, a := range spec.Attrs {
+		byName[a.Name] = a
+	}
+	for _, f := range append(slices.Clone(res.Fields), slices.Collect(maps.Keys(res.ComputedFields))...) {
+		a, ok := byName[f]
+		if !ok {
+			t.Errorf("cloud_budget: %s is published but not read", f)
+			continue
+		}
+		if !a.Computed {
+			t.Errorf("cloud_budget: %s must be a computed attribute of a data source", f)
+		}
+	}
+	if byName["monthly_budget_usd"].Kind != engine.String {
+		t.Error("monthly_budget_usd must be read as the platform's exact decimal text")
 	}
 }

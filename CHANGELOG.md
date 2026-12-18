@@ -1,3 +1,15 @@
+## [0.9.0]
+
+FEATURES:
+
+* `data.sreagent_cloud_budget` reads the organization's monthly cloud budget (AWS, in USD) as the FinOps page shows it: `monthly_budget_usd`, `tolerance_pct`, `over_severity`, `cost_labels` and `board_reorder_default`, the state of the month (`state`: `on_pace`, `at_risk`, `over` or `not_measured`), what has been spent (`consumed_usd`), what remains (`remaining_usd`), the burn rates over the last 3 and 7 complete days (`burn_rate_3d`, `burn_rate_7d`, a multiple of the budget's own daily pace), the projected end of month (`projection_usd`), the day of the reading (`as_of`), `coverage`, `credits_counted` and the `accounts` read (as JSON). It is read only: an organization admin sets the budget on the FinOps page (or with the MCP tool `update_cloud_budget`), and the platform publishes no Terraform type for it, so a resource follows the release in which the platform types it. The amounts are the platform's exact decimal text (`"1500.50"`), never a rounded number, and every part of the reading is null while there is no budget or no reading yet. It needs the infrastructure suite in the organization's plan and platform v0.543.0.
+* The vendored API document is re-vendored whole, which ends the daily contract drift failure that named `cloud_budget` as served by the platform and missing from the provider. The contract test now reads a field the document publishes as a number or a string as a string, because the platform answers an amount as exact decimal text.
+
+UPGRADE NOTES:
+
+* Nothing changes for a configuration written for 0.8.0: the new data source is read only and nothing existing is touched.
+* On a platform from before v0.543.0 the read fails and says which release it needs. For an organization whose plan lacks the infrastructure suite, or on a deployment whose operator switched cloud budgets off, it fails with the platform's own sentence.
+
 ## [0.8.0]
 
 FEATURES:

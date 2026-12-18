@@ -56,5 +56,6 @@ func All() []engine.Spec {
 		TicketSchedules,
 		BoardRules,
 		LeadAgentSettings,
+		CloudBudget,
 	}
 }
