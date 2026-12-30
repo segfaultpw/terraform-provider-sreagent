@@ -64,6 +64,12 @@ Most of the provider works against any platform that serves the configuration AP
 | `slack_thread_link_scope` on `sreagent_organization_settings` | v0.555.0 |
 | `webhook_verification`, `webhook_sns_topic_arns` and `slack_command_readers` on `sreagent_organization_settings` | v0.556.0 |
 | `apply_explained_alerts` on `sreagent_organization_settings` | v0.558.0 |
+| `sreagent_autonomy_area`, `data.sreagent_autonomy_areas` | v0.565.0 |
+| `data.sreagent_autonomy_choices` | v0.568.0 |
+| `sreagent_compliance_settings`, `sreagent_dependency_settings`, and their data sources | v0.576.0 |
+| `data.sreagent_identity_sources` | v0.579.0 |
+| `sreagent_security_fix_settings`, `data.sreagent_security_fix_settings` | v0.582.0 |
+| `data.sreagent_recommended_setup` | v0.584.0 |
 
 The security resources need nothing newer than the release that first served each (0.3.0 changes the provider and the
 platform's published API document, not what a platform serves). They also need the infrastructure suite in the

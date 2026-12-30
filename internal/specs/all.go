@@ -42,6 +42,8 @@ func All() []engine.Spec {
 		CompliancePeriod,
 		EffectiveRepoSettings,
 		CodeDetectionSettings,
+		DependencySettings,
+		SecurityFixSettings,
 		SecuritySLAPolicy,
 		SecurityDigestSettings,
 		SecurityCodeClasses,
@@ -57,5 +59,10 @@ func All() []engine.Spec {
 		BoardRules,
 		LeadAgentSettings,
 		CloudBudget,
+		IdentitySources,
+		ComplianceSettings,
+		AutonomyAreas,
+		AutonomyChoices,
+		RecommendedSetup,
 	}
 }

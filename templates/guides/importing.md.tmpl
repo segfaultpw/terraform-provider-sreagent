@@ -19,6 +19,8 @@ Every resource imports, either with `terraform import` or with an
 | `sreagent_ticket_integration`, `sreagent_ticket_import_rule` | the provider | `jira` |
 | Singletons (`sreagent_organization_settings` and the other settings) | the resource's own name | `organization_settings` |
 | `sreagent_security_sla_policy`, `sreagent_security_digest_settings`, `sreagent_security_code_classes` | the resource's own name | `security_sla_policy` |
+| `sreagent_compliance_settings`, `sreagent_dependency_settings`, `sreagent_security_fix_settings` | the resource's own name | `compliance_settings` |
+| `sreagent_autonomy_area` | the area's key | `finops` |
 | `sreagent_security_notification_rule`, `sreagent_secret_allow_rule` | the row's id | `00000000-0000-0000-0000-000000000000` |
 | `sreagent_service_binding` | the service, plus `?environment=<name>` when the environment is not the default, each part escaped as in a URL | `checkout?environment=prod` |
 | `sreagent_github_account` | the account's login | `acme-labs` |

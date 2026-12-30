@@ -1427,7 +1427,11 @@ func (r *facadeResource) Read(ctx context.Context, req resource.ReadRequest, res
 	}
 	if client.IsNotFound(err) {
 		if r.spec.AdoptOnly {
-			resp.Diagnostics.AddWarning("The row is gone on the platform", fmt.Sprintf("The platform no longer has the sreagent_%s %s (the child was unlinked, or the GitHub account disconnected), so Terraform dropped it from state. The next plan proposes to adopt it again, which fails until it exists.", r.spec.TypeName, id.ValueString()))
+			why := "the child was unlinked, or the GitHub account disconnected"
+			if r.spec.AdoptFixed {
+				why = "the platform removed it"
+			}
+			resp.Diagnostics.AddWarning("The row is gone on the platform", fmt.Sprintf("The platform no longer has the sreagent_%s %s (%s), so Terraform dropped it from state. The next plan proposes to adopt it again, which fails until it exists.", r.spec.TypeName, id.ValueString(), why))
 		}
 		if r.spec.Previewed && r.spec.Shape == Singleton && followsParent(err) {
 			resp.Diagnostics.AddWarning("Following the parent again", fmt.Sprintf("This organization now follows its parent's %s, so sreagent_%s no longer manages anything here. The next plan proposes to create it again, which gives the organization its own and says what moves.", r.spec.Key, r.spec.TypeName))
