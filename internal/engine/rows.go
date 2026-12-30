@@ -57,8 +57,12 @@ func (r *facadeResource) adoptMissing(id string, err error) string {
 	if r.spec.MinPlatform != "" {
 		hint += fmt.Sprintf(" If the platform is older than %s it does not serve this resource at all: sreagent_%s needs platform %s or later.", r.spec.MinPlatform, r.spec.TypeName, r.spec.MinPlatform)
 	}
-	return fmt.Sprintf("%s\n\nThe platform has no sreagent_%s for %s, and it has no door that creates one, so there is nothing to adopt. Connect or link it in the app first, then declare this resource for it.%s",
-		err.Error(), r.spec.TypeName, id, hint)
+	how := "Connect or link it in the app first, then declare this resource for it."
+	if r.spec.AdoptFixed {
+		how = "Name one the platform has."
+	}
+	return fmt.Sprintf("%s\n\nThe platform has no sreagent_%s for %s, and it has no door that creates one, so there is nothing to adopt. %s%s",
+		err.Error(), r.spec.TypeName, id, how, hint)
 }
 
 // createAdopted adopts the row the platform holds for the configured address:

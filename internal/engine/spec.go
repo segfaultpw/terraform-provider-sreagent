@@ -322,6 +322,10 @@ type Spec struct {
 	// of such a spec is UpdateOnly, which the contract derives from an empty
 	// create_fields and a non-empty update_fields.
 	AdoptOnly bool
+	// AdoptFixed: an AdoptOnly spec whose rows the platform itself defines, so nothing
+	// in the app connects or links a missing one, and a row that is gone was removed
+	// by the platform.
+	AdoptFixed bool
 	// AdoptHint finishes the sentence that says there is nothing to adopt.
 	AdoptHint string
 	// LeaveOnDestroy: the platform has no door that removes the row, so a destroy

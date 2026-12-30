@@ -1046,6 +1046,28 @@ func TestTheContractTestCatchesDrift(t *testing.T) {
 			r.TerraformReadOnly = slices.DeleteFunc(slices.Clone(r.TerraformReadOnly), func(f string) bool { return f == "mfa_required" })
 			d.Resources["organization_settings"] = r
 		}},
+		{"an autonomy area field leaves terraform_read_only", "autonomy_areas", func(d *Doc) {
+			r := d.Resources["autonomy_areas"]
+			r.TerraformReadOnly = slices.DeleteFunc(slices.Clone(r.TerraformReadOnly), func(f string) bool { return f == "enabled" })
+			d.Resources["autonomy_areas"] = r
+		}},
+		{"the compliance frameworks gain a value", "compliance_settings", func(d *Doc) {
+			op := d.Paths["/compliance_settings"]["put"]
+			items := op.RequestBody.Content["application/json"].Schema.Properties["frameworks"]["items"].(map[string]any)
+			items["enum"] = append(slices.Clone(items["enum"].([]any)), "hipaa")
+			d.Paths["/compliance_settings"]["put"] = op
+		}},
+		{"the dependency reading modes gain a value", "dependency_settings", func(d *Doc) {
+			op := d.Paths["/dependency_settings"]["put"]
+			p := op.RequestBody.Content["application/json"].Schema.Properties["reading"]
+			p["enum"] = append(slices.Clone(p["enum"].([]any)), "forks")
+			d.Paths["/dependency_settings"]["put"] = op
+		}},
+		{"the recommended setup answer loses unread", "recommended_setup", func(d *Doc) {
+			op := d.Paths["/recommended_setup"]["get"]
+			delete(op.Responses["200"].Content["application/json"].Schema.Properties, "unread")
+			d.Paths["/recommended_setup"]["get"] = op
+		}},
 		{"a read-only collection gains a field", "secret_allow_rules", func(d *Doc) {
 			r := d.Resources["secret_allow_rules"]
 			r.Fields = append(slices.Clone(r.Fields), "severity")

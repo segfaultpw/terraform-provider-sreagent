@@ -1,3 +1,21 @@
+## [0.10.0]
+
+FEATURES:
+
+* `sreagent_security_fix_settings` manages whether SRE Agent opens security fix pull requests (`pull_requests`) and cards (`cards`) by itself, and the repositories it stays out of (`repositories_off`, the whole set; the case and the order do not matter). `repositories_stopped` and `defaults` are read. It needs the infrastructure suite and platform v0.582.0.
+* `sreagent_dependency_settings` manages which repositories are read for vulnerable dependencies (`reading`, `repositories_on`, `repositories_off`) and whether GitHub's own alerts are read (`github_alerts`). The plan refuses a repository named in both lists. It needs platform v0.576.0.
+* `sreagent_compliance_settings` manages the compliance frameworks the organization follows (`frameworks`) and how many days ahead owners are reminded (`reminder_lead_days`). `followed`, `retention_days`, `share_links_enabled` and `updated_at` are read. It needs the compliance feature and platform v0.576.0.
+* `sreagent_autonomy_area` reads one area of the Self-healing page. Every attribute but `area` is read only, because an organization admin decides them in the app: creating it writes nothing and destroying it leaves the area as it is. It needs the self-healing feature and platform v0.565.0.
+* Each of the four resources above has a data source. `data.sreagent_autonomy_choices` (platform v0.568.0), `data.sreagent_identity_sources` (v0.579.0) and `data.sreagent_recommended_setup` (v0.584.0, needs an organization admin's key) are read only views.
+* The vendored API document is re-vendored whole, which ends the daily contract drift failure that named the seven resources above as served by the platform and missing from the provider.
+
+UPGRADE NOTES:
+
+* Nothing changes for a configuration written for 0.9.0: nothing existing is touched.
+* The new settings resources adopt what the organization has: an attribute a block leaves out is left as it is and is never sent, and destroying a resource leaves the settings in place. A list such as `repositories_off` is the whole set.
+* Once `frameworks` is set, Terraform does not return it to null (all four); name all four instead.
+* The platform lists further fields as pending that this release does not declare, among them the push settings of a data source, `slack_channel` on a team, the card wait days of the Overseer, the drift settings of the organization, the alert email wait and the SLO alert settings.
+
 ## [0.9.0]
 
 FEATURES:

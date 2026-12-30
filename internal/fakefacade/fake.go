@@ -675,7 +675,7 @@ func (f *Fake) update(w http.ResponseWriter, r *http.Request, spec engine.Spec, 
 			continue
 		}
 		if v != nil && a.Normalize != nil {
-			v = a.Normalize(fmt.Sprint(v))
+			v = normalized(a, v)
 		}
 		if emptyClearableList(a, v) {
 			v = nil
@@ -698,6 +698,19 @@ func (f *Fake) update(w http.ResponseWriter, r *http.Request, spec engine.Spec, 
 		fn(row)
 	}
 	reply(w, 200, wrap(f.present(spec.Key, row)), f.tag(spec, row))
+}
+
+// normalized is a sent value in the stored form: each entry of a list, the whole of a text.
+func normalized(a engine.Attr, v any) any {
+	list, ok := v.([]any)
+	if !ok {
+		return a.Normalize(fmt.Sprint(v))
+	}
+	out := make([]any, len(list))
+	for i, e := range list {
+		out[i] = a.Normalize(fmt.Sprint(e))
+	}
+	return out
 }
 
 // carryIgnored keeps the entries of a list the platform holds through every
